@@ -1,0 +1,19 @@
+# Versi minimum. Untuk hasil yang identik dengan Colab, samakan versi xgboost
+# dengan yang dipakai saat melatih model (cek dengan: pip show xgboost di Colab).
+streamlit>=1.50
+pandas>=2.0
+numpy>=1.26
+xgboost>=2.0
+scikit-learn>=1.3
+plotly>=5.18
+joblib>=1.3
+openpyxl>=3.1
+matplotlib>=3.8
+reportlab>=4.0
+pillow>=10.0
+scipy>=1.11
+
+# Hanya dipakai skrip/siapkan_geojson.py (sekali, untuk membuat berkas peta).
+# Boleh dihapus dari baris ini setelah data/kabupaten_kota_indonesia.geojson jadi.
+geopandas>=1.0
+shapely>=2.0

@@ -1,0 +1,97 @@
+{
+  "fitur": [
+    "HLS",
+    "RLS",
+    "Pengeluaran_per_Kapita",
+    "Persentase_Penduduk_Miskin",
+    "TPAK",
+    "PDRB",
+    "Prevalensi_Ketidakcukupan_Pangan"
+  ],
+  "target": "AHH",
+  "skema": {
+    "latih_uji": "latih 2022-2023, uji 2024",
+    "final": "latih 2022-2024, prediksi 2025"
+  },
+  "rentang_fitur": {
+    "HLS": {
+      "min": 4.07,
+      "max": 17.94
+    },
+    "RLS": {
+      "min": 1.58,
+      "max": 13.1
+    },
+    "Pengeluaran_per_Kapita": {
+      "min": 4190.0,
+      "max": 25573.0
+    },
+    "Persentase_Penduduk_Miskin": {
+      "min": 2.23,
+      "max": 42.03
+    },
+    "TPAK": {
+      "min": 42.13,
+      "max": 97.52
+    },
+    "PDRB": {
+      "min": 152.16,
+      "max": 532549.57
+    },
+    "Prevalensi_Ketidakcukupan_Pangan": {
+      "min": 0.65,
+      "max": 80.32
+    }
+  },
+  "rentang_fitur_2025": {
+    "HLS": {
+      "min": 4.73,
+      "max": 17.95
+    },
+    "RLS": {
+      "min": 2.19,
+      "max": 13.37
+    },
+    "Pengeluaran_per_Kapita": {
+      "min": 4773.0,
+      "max": 26387.0
+    },
+    "Persentase_Penduduk_Miskin": {
+      "min": 1.9,
+      "max": 42.56
+    },
+    "TPAK": {
+      "min": 47.34,
+      "max": 96.31
+    },
+    "PDRB": {
+      "min": 185.08,
+      "max": 560760.04
+    },
+    "Prevalensi_Ketidakcukupan_Pangan": {
+      "min": 1.16,
+      "max": 59.17
+    }
+  },
+  "best_params": {
+    "subsample": 1.0,
+    "reg_lambda": 0.5,
+    "reg_alpha": 1,
+    "n_estimators": 500,
+    "min_child_weight": 7,
+    "max_depth": 6,
+    "learning_rate": 0.03,
+    "colsample_bytree": 0.8
+  },
+  "metrik_uji_2024": {
+    "MAE": 1.3153163019321308,
+    "RMSE": 1.7517598367212803,
+    "R2": 0.7367151737912794
+  },
+  "metrik_uji_2024_rf": {
+    "MAE": 1.2398850518806734,
+    "RMSE": 1.6653392976682226,
+    "R2": 0.762051943840024
+  },
+  "random_state": 42
+}
