@@ -175,22 +175,30 @@ st.caption(
 t1, t2, t3, t4 = st.tabs(["Aktual vs prediksi", "Sebaran galat", "Galat per provinsi", "XGBoost vs Random Forest per wilayah"])
 
 with t1:
-    fig_s = px.scatter(
-        d24, x="AHH_Aktual", y="AHH_Prediksi", hover_name="Kabupaten_Kota",
-        hover_data={"Provinsi": True, "AHH_Aktual": ":.2f", "AHH_Prediksi": ":.2f"},
-        labels={"AHH_Aktual": "AHH aktual 2024 (tahun)", "AHH_Prediksi": "AHH prediksi 2024 (tahun)"},
-        color_discrete_sequence=[PALET["xgb"]],
-    )
-    batas = [float(min(d24["AHH_Aktual"].min(), d24["AHH_Prediksi"].min())), float(max(d24["AHH_Aktual"].max(), d24["AHH_Prediksi"].max()))]
-    fig_s.add_trace(go.Scatter(x=batas, y=batas, mode="lines", name="Prediksi sama dengan aktual", line=dict(color=PALET["naik"], dash="dash")))
+    # Line chart: wilayah diurutkan dari AHH aktual terendah ke tertinggi, lalu dua garis dibandingkan
+    urut = d24.sort_values("AHH_Aktual").reset_index(drop=True)
+    urut["Urutan"] = urut.index + 1
+    fig_s = go.Figure()
+    fig_s.add_trace(go.Scatter(
+        x=urut["Urutan"], y=urut["AHH_Aktual"], mode="lines", name="AHH aktual (BPS)",
+        line=dict(color=PALET["naik"], width=2.5), text=urut["Kabupaten_Kota"], customdata=urut["Provinsi"],
+        hovertemplate="%{text} (%{customdata})<br>Aktual: %{y:.2f}<extra></extra>",
+    ))
+    fig_s.add_trace(go.Scatter(
+        x=urut["Urutan"], y=urut["AHH_Prediksi"], mode="lines", name="AHH prediksi (XGBoost)",
+        line=dict(color=PALET["xgb"], width=1.8), text=urut["Kabupaten_Kota"], customdata=urut["Provinsi"],
+        hovertemplate="%{text} (%{customdata})<br>Prediksi: %{y:.2f}<extra></extra>",
+    ))
     rapikan(fig_s, 500)
+    fig_s.update_layout(xaxis_title="Urutan kabupaten/kota (dari AHH aktual terendah ke tertinggi)", yaxis_title="AHH 2024 (tahun)")
     st.plotly_chart(fig_s, width="stretch")
     penjelasan_grafik(
-        apa="seberapa dekat AHH prediksi model dengan AHH aktual BPS pada data uji 2024.",
+        apa="perbandingan AHH prediksi model dengan AHH aktual BPS pada data uji 2024.",
         cara_baca=(
-            "Satu titik adalah satu kabupaten/kota. Sumbu horizontal adalah AHH aktual dan sumbu vertikal adalah AHH prediksi. "
-            "Titik yang dekat garis putus-putus berarti prediksi mendekati aktual; di atas garis berarti prediksi lebih tinggi, "
-            "di bawah garis berarti lebih rendah."
+            "Sumbu horizontal adalah urutan kabupaten/kota yang diurutkan dari AHH aktual terendah ke tertinggi, "
+            "sumbu vertikal adalah nilai AHH. Garis abu-abu adalah AHH aktual dan garis hijau adalah AHH prediksi. "
+            "Makin berimpit kedua garis, makin dekat prediksi ke aktual; bila garis prediksi berada di atas garis aktual, "
+            "prediksi lebih tinggi dari aktual, dan sebaliknya."
         ),
         poin=f"Dari {len(d24)} kabupaten/kota, rata-rata galat absolut {(d24['AHH_Prediksi'] - d24['AHH_Aktual']).abs().mean():.2f} tahun.",
     )

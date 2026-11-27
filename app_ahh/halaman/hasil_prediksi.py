@@ -100,32 +100,35 @@ with tab_tersedia:
     with t_scatter:
         if ada_aktual:
             tampil_rf = ADA_RF and st.checkbox("Tampilkan juga Random Forest (baseline)", value=False, key="ht_scatter_rf")
+            urut = sub.dropna(subset=["AHH_Aktual"]).sort_values("AHH_Aktual").reset_index(drop=True)
+            urut["Urutan"] = urut.index + 1
             fig = go.Figure()
             fig.add_trace(go.Scatter(
-                x=sub["AHH_Aktual"], y=sub["AHH_Prediksi"], mode="markers", name="XGBoost", text=sub["Kabupaten_Kota"],
-                customdata=sub["Provinsi"], marker=dict(color="#0F766E", size=7, opacity=0.75),
-                hovertemplate="%{text} (%{customdata})<br>Aktual: %{x:.2f}<br>XGBoost: %{y:.2f}<extra></extra>"))
+                x=urut["Urutan"], y=urut["AHH_Aktual"], mode="lines", name="AHH aktual (BPS)", text=urut["Kabupaten_Kota"],
+                customdata=urut["Provinsi"], line=dict(color="#E11D48", width=2.5),
+                hovertemplate="%{text} (%{customdata})<br>Aktual: %{y:.2f}<extra></extra>"))
+            fig.add_trace(go.Scatter(
+                x=urut["Urutan"], y=urut["AHH_Prediksi"], mode="lines", name="XGBoost", text=urut["Kabupaten_Kota"],
+                customdata=urut["Provinsi"], line=dict(color="#0F766E", width=1.8),
+                hovertemplate="%{text} (%{customdata})<br>XGBoost: %{y:.2f}<extra></extra>"))
             if tampil_rf:
                 fig.add_trace(go.Scatter(
-                    x=sub["AHH_Aktual"], y=sub["AHH_Prediksi_RF"], mode="markers", name="Random Forest (baseline)", text=sub["Kabupaten_Kota"],
-                    customdata=sub["Provinsi"], marker=dict(color="#F59E0B", size=7, opacity=0.6),
-                    hovertemplate="%{text} (%{customdata})<br>Aktual: %{x:.2f}<br>Random Forest: %{y:.2f}<extra></extra>"))
-            lo = float(min(sub["AHH_Aktual"].min(), sub["AHH_Prediksi"].min()))
-            hi = float(max(sub["AHH_Aktual"].max(), sub["AHH_Prediksi"].max()))
-            fig.add_trace(go.Scatter(x=[lo, hi], y=[lo, hi], mode="lines", name="Prediksi sama dengan aktual", line=dict(color=WARNA["naik"], dash="dash")))
+                    x=urut["Urutan"], y=urut["AHH_Prediksi_RF"], mode="lines", name="Random Forest (baseline)", text=urut["Kabupaten_Kota"],
+                    customdata=urut["Provinsi"], line=dict(color="#F59E0B", width=1.5),
+                    hovertemplate="%{text} (%{customdata})<br>Random Forest: %{y:.2f}<extra></extra>"))
             rapikan(fig, 520)
-            fig.update_layout(xaxis_title="AHH aktual (tahun)", yaxis_title="AHH prediksi (tahun)")
+            fig.update_layout(xaxis_title="Urutan kabupaten/kota (dari AHH aktual terendah ke tertinggi)", yaxis_title="AHH (tahun)")
             st.plotly_chart(fig, width="stretch")
-            galat_abs = (sub["AHH_Prediksi"] - sub["AHH_Aktual"]).abs()
+            galat_abs = (urut["AHH_Prediksi"] - urut["AHH_Aktual"]).abs()
             penjelasan_grafik(
                 apa="seberapa dekat AHH prediksi model dengan AHH aktual BPS untuk setiap kabupaten/kota.",
                 cara_baca=(
-                    "Satu titik adalah satu kabupaten/kota. Sumbu horizontal adalah AHH aktual dan sumbu vertikal adalah "
-                    "AHH prediksi. Titik yang berada di garis putus-putus merah berarti prediksi sama dengan aktual; di atas "
-                    "garis berarti prediksi lebih tinggi dari aktual, di bawah garis berarti lebih rendah."
-                    + (" Pada data latih, titik cenderung lebih rapat ke garis dibanding kemampuan sebenarnya." if jenis == "Latih" else "")
+                    "Sumbu horizontal adalah urutan kabupaten/kota dari AHH aktual terendah ke tertinggi dan sumbu vertikal adalah nilai AHH. "
+                    "Garis abu-abu adalah AHH aktual dan garis berwarna adalah AHH prediksi. Makin berimpit garisnya, makin dekat prediksi ke aktual; "
+                    "garis prediksi di atas garis aktual berarti prediksi lebih tinggi, di bawahnya berarti lebih rendah."
+                    + (" Pada data latih, garis prediksi cenderung lebih berimpit dibanding kemampuan sebenarnya." if jenis == "Latih" else "")
                 ),
-                poin=f"Rata-rata galat absolut {galat_abs.mean():.2f} tahun; galat terbesar {galat_abs.max():.2f} tahun pada {sub.loc[galat_abs.idxmax(), 'Kabupaten_Kota']}.",
+                poin=f"Rata-rata galat absolut {galat_abs.mean():.2f} tahun; galat terbesar {galat_abs.max():.2f} tahun pada {urut.loc[galat_abs.idxmax(), 'Kabupaten_Kota']}.",
             )
         else:
             st.info("AHH aktual untuk tahun ini belum tersedia, sehingga perbandingan aktual vs prediksi belum dapat ditampilkan.")

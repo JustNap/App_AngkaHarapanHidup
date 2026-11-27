@@ -127,16 +127,13 @@ def png_importance(imp):
 
 
 def png_scatter(df):
-    d = df.dropna(subset=["AHH_Aktual"])
-    fig, ax = plt.subplots(figsize=(6.4, 6.0))
-    ax.scatter(d["AHH_Aktual"], d["AHH_Prediksi"], s=14, alpha=0.7, color=TEAL)
-    lo = float(min(d["AHH_Aktual"].min(), d["AHH_Prediksi"].min())) - 0.5
-    hi = float(max(d["AHH_Aktual"].max(), d["AHH_Prediksi"].max())) + 0.5
-    ax.plot([lo, hi], [lo, hi], "--", color="red", label="Prediksi sama dengan aktual")
-    ax.set_xlim(lo, hi)
-    ax.set_ylim(lo, hi)
-    ax.set_xlabel("AHH aktual (tahun)")
-    ax.set_ylabel("AHH prediksi (tahun)")
+    d = df.dropna(subset=["AHH_Aktual"]).sort_values("AHH_Aktual").reset_index(drop=True)
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    x = np.arange(1, len(d) + 1)
+    ax.plot(x, d["AHH_Aktual"], color="#E11D48", linewidth=2, label="AHH aktual")
+    ax.plot(x, d["AHH_Prediksi"], color=TEAL, linewidth=1.4, label="AHH prediksi (XGBoost)")
+    ax.set_xlabel("Urutan kabupaten/kota (dari AHH aktual terendah ke tertinggi)")
+    ax.set_ylabel("AHH (tahun)")
     ax.set_title(f"AHH aktual vs prediksi ({len(d)} kabupaten/kota)", fontsize=11)
     ax.legend(loc="upper left", fontsize=8)
     ax.spines[["top", "right"]].set_visible(False)
