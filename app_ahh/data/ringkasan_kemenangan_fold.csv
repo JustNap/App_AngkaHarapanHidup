@@ -1,0 +1,19 @@
+Metode,Metrik,Model_A,Model_B,A_Menang,B_Menang,Seri,Jumlah_Fold
+KFold,MAE,XGBoost (tuned),Random Forest,1,4,0,5
+KFold,MAE,XGBoost (tuned),XGBoost (default),2,3,0,5
+KFold,MAE,XGBoost (default),Random Forest,2,3,0,5
+KFold,RMSE,XGBoost (tuned),Random Forest,1,4,0,5
+KFold,RMSE,XGBoost (tuned),XGBoost (default),3,2,0,5
+KFold,RMSE,XGBoost (default),Random Forest,1,4,0,5
+KFold,R2,XGBoost (tuned),Random Forest,1,4,0,5
+KFold,R2,XGBoost (tuned),XGBoost (default),3,2,0,5
+KFold,R2,XGBoost (default),Random Forest,1,4,0,5
+GroupKFold,MAE,XGBoost (tuned),Random Forest,0,5,0,5
+GroupKFold,MAE,XGBoost (tuned),XGBoost (default),4,1,0,5
+GroupKFold,MAE,XGBoost (default),Random Forest,0,5,0,5
+GroupKFold,RMSE,XGBoost (tuned),Random Forest,0,5,0,5
+GroupKFold,RMSE,XGBoost (tuned),XGBoost (default),3,2,0,5
+GroupKFold,RMSE,XGBoost (default),Random Forest,0,5,0,5
+GroupKFold,R2,XGBoost (tuned),Random Forest,0,5,0,5
+GroupKFold,R2,XGBoost (tuned),XGBoost (default),3,2,0,5
+GroupKFold,R2,XGBoost (default),Random Forest,0,5,0,5

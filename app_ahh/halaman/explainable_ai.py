@@ -56,6 +56,13 @@ tab_global, tab_dep, tab_lokal = st.tabs(
 
 
 with tab_global:
+    st.caption(
+        "Analisis SHAP global menggunakan model XGBoost final "
+        "yang dilatih dengan data 2022–2024. "
+        "Penjelasan pada periode tersebut menggambarkan pola "
+        "yang dipelajari model pada data latih, bukan hasil "
+        "evaluasi pada data uji independen."
+    )
     pilihan_data = st.selectbox(
         "Data yang dianalisis (model final)",
         ["2022 sampai 2024", "2022", "2023", "2024", "2025"],
@@ -97,15 +104,24 @@ with tab_global:
     fig_bar.update_xaxes(title="Rata-rata |SHAP| (tahun)", range=[0, float(imp["Mean_Abs_SHAP"].max()) * 1.25])
     st.plotly_chart(fig_bar, width="stretch")
     penjelasan_grafik(
-        apa="seberapa besar rata-rata pengaruh tiap indikator terhadap prediksi AHH, diurutkan dari yang terbesar.",
+        apa=(
+            "besarnya rata-rata kontribusi absolut setiap indikator "
+            "terhadap prediksi AHH, diurutkan dari yang terbesar."
+        ),
         cara_baca=(
-            "Satu batang adalah satu indikator. Makin panjang batang, makin besar rata-rata pergeseran prediksi "
-            "(dalam tahun) yang disebabkan indikator itu. Angka dalam kurung adalah bagian indikator itu dari "
-            "seluruh pengaruh ketujuh indikator."
+            "Satu batang adalah satu indikator. Makin panjang batang, "
+            "makin besar rata-rata kontribusi absolut indikator "
+            "terhadap prediksi AHH dalam satuan tahun. "
+            "Angka dalam kurung menunjukkan proporsi kepentingan "
+            "indikator terhadap total rata-rata nilai absolut SHAP "
+            "ketujuh indikator."
         ),
         poin=(
-            f"Tiga indikator teratas ({', '.join(r.Indikator for r in top.itertuples())}) menyumbang "
-            f"{top['Persentase'].sum():.0f}% dari seluruh pengaruh. Urutan ini menunjukkan pola yang dipelajari model, "
+            f"Tiga indikator teratas "
+            f"({', '.join(r.Indikator for r in top.itertuples())}) "
+            f"memiliki total proporsi kepentingan sebesar "
+            f"{top['Persentase'].sum():.0f}%. "
+            "Urutan ini menunjukkan pola yang dipelajari model, "
             "bukan hubungan sebab-akibat."
         ),
     )
@@ -175,6 +191,10 @@ with tab_global:
 
 
 with tab_dep:
+    st.caption(
+        "Analisis menggunakan model XGBoost final "
+        "pada data tahun 2022–2024."
+    )
     st.write("Pilih satu indikator untuk melihat bagaimana kontribusinya berubah mengikuti nilainya.")
     d1, d2, d3 = st.columns([2, 2, 1.3])
     fitur_pilih = d1.selectbox("Indikator", FITUR, format_func=lambda f: INDIKATOR[f]["nama"], key="xai_dep_fitur")
@@ -248,7 +268,10 @@ def gambar_waterfall(base, sv, nilai, pred, label_akhir):
             hovertemplate="%{y}<br>%{text}<extra></extra>",
         )
     )
-    batas = [base, pred] + [base + float(np.sum(sv[: k + 1])) for k in range(len(sv))]
+    batas = [base, pred] + [
+        base + float(v)
+        for v in np.cumsum(sv[urut])
+    ]
     lo, hi = min(batas), max(batas)
     pad = max((hi - lo) * 0.25, 0.3)
     rapikan(fig, 460, legenda_bawah=False)
@@ -314,15 +337,26 @@ def tampilkan_penjelasan(nilai, tahun, label, aktual=None):
     banner_status(tahun, aktual is not None)
     st.caption(
         f"Model: {'final (dilatih 2022 sampai 2024)' if hasil['model'] == 'final' else 'uji (dilatih 2022 sampai 2023)'}. "
-        "Nilai dasar dapat berbeda antarmodel karena dihitung dari data latih masing-masing."
+        "Nilai dasar dapat berbeda antarmodel karena masing-masing model memiliki struktur dan distribusi data latih yang berbeda."
     )
     c1, c2, c3 = st.columns(3)
-    c1.metric(NILAI_DASAR, f"{base:.2f} tahun", help="Rata-rata prediksi model pada data latih (titik awal).")
+    c1.metric(
+        NILAI_DASAR,
+        f"{base:.2f} tahun",
+        help="Nilai dasar TreeSHAP yang menjadi titik awal penjelasan prediksi model."
+    )
     c2.metric("Jumlah kontribusi indikator", f"{float(sv.sum()):+.2f} tahun", help="Jumlah kontribusi SHAP ketujuh indikator.")
     c3.metric(f"AHH {kata}", f"{pred:.2f} tahun")
     st.caption(f"{kata.capitalize()} = nilai dasar + jumlah kontribusi tujuh indikator.")
     if aktual is not None:
-        st.caption(f"AHH aktual: {aktual:.2f} tahun. Galat prediksi (prediksi - aktual): {pred - aktual:+.2f} tahun.")
+        residual = aktual - pred
+        galat_absolut = abs(residual)
+
+        st.caption(
+            f"AHH aktual: {aktual:.2f} tahun. "
+            f"Residual (aktual - prediksi): {residual:+.2f} tahun. "
+            f"Galat absolut: {galat_absolut:.2f} tahun."
+        )
 
     st.info(narasi_shap(base, sv, pred, kata))
 
@@ -349,9 +383,12 @@ def tampilkan_penjelasan(nilai, tahun, label, aktual=None):
         penjelasan_grafik(
             apa="ringkasan satu baris tentang indikator yang mendorong prediksi naik atau turun dari nilai dasar.",
             cara_baca=(
-                "Garis putus-putus menandai nilai dasar. Blok merah mendorong prediksi ke kanan (naik) dan blok biru "
-                "mendorongnya ke kiri (turun). Lebar blok adalah besar pengaruh, dan ujung kanan seluruh blok adalah "
-                f"{kata} akhir. Blok yang terlalu sempit tidak diberi tulisan, arahkan kursor untuk melihat nilainya."
+                "Garis putus-putus menandai nilai dasar. "
+                "Blok merah menunjukkan kontribusi yang menaikkan prediksi "
+                "dan blok biru menunjukkan kontribusi yang menurunkan prediksi. "
+                "Lebar blok menunjukkan besarnya kontribusi masing-masing indikator. "
+                "Hasil akhir ditunjukkan oleh label prediksi di atas grafik. "
+                "Arahkan kursor pada blok untuk melihat nilai kontribusinya."
             ),
             poin=poin_terbesar,
         )
@@ -362,7 +399,12 @@ def tampilkan_penjelasan(nilai, tahun, label, aktual=None):
                 "Nilai": [nilai[f] for f in FITUR],
                 "Satuan": [INDIKATOR[f]["satuan"] for f in FITUR],
                 "Kontribusi SHAP (tahun)": [float(v) for v in sv],
-                "Pengaruh": ["Menaikkan prediksi" if v > 0 else "Menurunkan prediksi" for v in sv],
+                "Pengaruh": [
+                    "Menaikkan prediksi" if v > 0
+                    else "Menurunkan prediksi" if v < 0
+                    else "Tidak menggeser prediksi"
+                    for v in sv
+                ],
             }
         )
         tabel["_u"] = np.abs(tabel["Kontribusi SHAP (tahun)"])
@@ -426,7 +468,11 @@ with tab_lokal:
             "Tahun", daftar_tahun, index=daftar_tahun.index(2025), key="xai_tahun",
             format_func=lambda t: f"{t} ({STATUS_TAHUN.get(t, '')})",
         )
-        baris = df[(df["Kabupaten_Kota"] == kab) & (df["Tahun"] == thn)].iloc[0]
+        baris = df[
+            (df["Provinsi"] == prov)
+            & (df["Kabupaten_Kota"] == kab)
+            & (df["Tahun"] == thn)
+        ].iloc[0]
         tampilkan_penjelasan(
             baris[FITUR].to_dict(), int(thn), f"{kab}, {prov}, {int(thn)} ({STATUS_TAHUN[int(thn)]})",
             aktual=aktual_atau_none(baris["AHH_Aktual"]),

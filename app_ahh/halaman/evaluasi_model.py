@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -7,16 +6,17 @@ from plotly.subplots import make_subplots
 
 from utils.muat import DATA, muat_hasil, hitung_metrik, rf_tersedia
 from utils.konstanta import WARNA as PALET
-from utils.tampil import penjelasan_grafik, rapikan, tampilkan_metrik_dua_model
+from utils.tampil import penjelasan_grafik, rapikan
 
 st.title("Evaluasi Model")
 st.write(
     "Model dievaluasi pada data yang **belum pernah dilihat saat pelatihan**: model dilatih dengan data 2022 dan 2023, "
-    "lalu diuji pada 2024 yang AHH aktualnya sudah diterbitkan BPS. XGBoost dibandingkan dengan baseline Random Forest."
+    "lalu diuji pada 2024 yang AHH aktualnya tersedia dalam dataset penelitian. XGBoost dibandingkan dengan Random Forest sebagai model pembanding."
 )
+st.caption("Target AHH penelitian merupakan rata-rata aritmatika AHH laki-laki dan perempuan dari data BPS, bukan angka agregat resmi BPS.")
 st.info(
     "Evaluasi hanya dapat dilakukan pada tahun yang memiliki AHH aktual (2022 sampai 2024). Hasil untuk 2025 adalah estimasi "
-    "dan belum dapat dievaluasi sampai AHH aktualnya diterbitkan, sehingga tidak dinyatakan sesuai atau tidak sesuai."
+    "dan belum dapat dievaluasi karena AHH aktual 2025 tidak tersedia dalam dataset penelitian, sehingga tidak dinyatakan sesuai atau tidak sesuai."
 )
 
 path = DATA / "hasil_evaluasi_model.csv"
@@ -26,25 +26,35 @@ if not path.exists():
 
 ev = pd.read_csv(path)
 NAMA = {
-    "Baseline: Random Forest": "Random Forest (baseline)",
+    "Baseline: Random Forest": "Random Forest (Model Pembanding)",
     "XGBoost (default)": "XGBoost (default)",
     "XGBoost (tuned)": "XGBoost (tuning)",
 }
 ev["Model"] = ev["Model"].map(lambda m: NAMA.get(m, m))
-WARNA = {"Random Forest (baseline)": PALET["abu"], "XGBoost (default)": "#5EEAD4", "XGBoost (tuning)": PALET["xgb"]}
+WARNA = {"Random Forest (Model Pembanding)": PALET["abu"], "XGBoost (default)": "#5EEAD4", "XGBoost (tuning)": PALET["xgb"]}
 
-uji = ev[["Model", "Test_MAE", "Test_RMSE", "Test_R2"]].rename(
-    columns={"Test_MAE": "MAE", "Test_RMSE": "RMSE", "Test_R2": "R²"}
-)
+def baca_csv(nama):
+    path_csv = DATA / nama
+    if not path_csv.exists():
+        st.warning(f"Berkas data/{nama} belum tersedia.")
+        return None
+    return pd.read_csv(path_csv)
+
+uji = baca_csv("evaluasi_model_2024.csv")
+if uji is None:
+    st.stop()
+uji = uji.rename(columns={"R2": "R²", "Pearson_r": "Pearson r"})
+uji["Model"] = uji["Model"].replace(NAMA)
 xgb = uji[uji["Model"] == "XGBoost (tuning)"].iloc[0]
-rf = uji[uji["Model"] == "Random Forest (baseline)"].iloc[0]
+rf = uji[uji["Model"] == "Random Forest (Model Pembanding)"].iloc[0]
 
 
 st.subheader("Hasil pada data uji 2024")
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("MAE XGBoost", f"{xgb['MAE']:.3f} tahun", delta=f"{xgb['MAE'] - rf['MAE']:+.3f} vs Random Forest", delta_color="inverse")
 c2.metric("RMSE XGBoost", f"{xgb['RMSE']:.3f} tahun", delta=f"{xgb['RMSE'] - rf['RMSE']:+.3f} vs Random Forest", delta_color="inverse")
 c3.metric("R² XGBoost", f"{xgb['R²']:.3f}", delta=f"{xgb['R²'] - rf['R²']:+.3f} vs Random Forest")
+c4.metric("Pearson r XGBoost", f"{xgb['Pearson r']:.3f}", delta=f"{xgb['Pearson r'] - rf['Pearson r']:+.3f} vs Random Forest")
 st.caption("Pada MAE dan RMSE, nilai yang lebih kecil berarti lebih baik. Pada R², nilai yang lebih besar berarti lebih baik.")
 
 st.markdown("**Perbandingan model**")
@@ -52,13 +62,13 @@ styler = (
     uji.set_index("Model")
     .style.format("{:.3f}")
     .highlight_min(subset=["MAE", "RMSE"], color="#D1FAE5")
-    .highlight_max(subset=["R²"], color="#D1FAE5")
+    .highlight_max(subset=["R²", "Pearson r"], color="#D1FAE5")
 )
 st.dataframe(styler, width="stretch")
 st.caption("Sel yang berwarna hijau menandai nilai terbaik pada setiap ukuran.")
 
-fig = make_subplots(rows=1, cols=3, subplot_titles=("MAE (tahun)", "RMSE (tahun)", "R²"))
-for k, metrik in enumerate(["MAE", "RMSE", "R²"], start=1):
+fig = make_subplots(rows=1, cols=4, subplot_titles=("MAE (tahun)", "RMSE (tahun)", "R²", "Pearson r"))
+for k, metrik in enumerate(["MAE", "RMSE", "R²", "Pearson r"], start=1):
     for _, r in uji.iterrows():
         fig.add_trace(
             go.Bar(
@@ -74,14 +84,14 @@ fig.update_layout(margin=dict(l=10, r=10, t=40, b=10))
 fig.update_xaxes(tickangle=-20)
 st.plotly_chart(fig, width="stretch")
 penjelasan_grafik(
-    apa="perbandingan kinerja tiga model pada data uji 2024 dengan tiga ukuran: MAE, RMSE, dan R².",
+    apa="perbandingan kinerja tiga model pada data uji 2024 dengan empat ukuran: MAE, RMSE, R², dan Pearson r.",
     cara_baca=(
         "Setiap panel adalah satu ukuran dan setiap batang adalah satu model. Pada MAE dan RMSE (satuan tahun), batang yang lebih "
         "pendek berarti galat lebih kecil sehingga lebih baik. Pada R², batang yang lebih tinggi berarti variasi AHH antarwilayah "
-        "lebih banyak dijelaskan sehingga lebih baik."
+        "lebih banyak dijelaskan. Pearson r menunjukkan hubungan linear aktual dan prediksi, bukan akurasi."
     ),
     poin=(
-        f"XGBoost (tuning) memiliki MAE {xgb['MAE']:.3f} tahun, sedangkan Random Forest (baseline) {rf['MAE']:.3f} tahun "
+        f"XGBoost (tuning) memiliki MAE {xgb['MAE']:.3f} tahun, sedangkan Random Forest (Model Pembanding) {rf['MAE']:.3f} tahun "
         f"(selisih {xgb['MAE'] - rf['MAE']:+.3f} tahun)."
     ),
     terbuka=False,
@@ -89,19 +99,14 @@ penjelasan_grafik(
 
 
 selisih = xgb["MAE"] - rf["MAE"]
-if abs(selisih) < 0.1:
-    kesimpulan = "Selisih ini kecil dibandingkan galat rata-rata kedua model, sehingga keduanya dapat dianggap sebanding."
-elif selisih < 0:
-    kesimpulan = "XGBoost memiliki galat rata-rata yang lebih kecil daripada Random Forest."
-else:
-    kesimpulan = "Random Forest memiliki galat rata-rata yang lebih kecil daripada XGBoost."
 st.info(
-    f"Pada data uji 2024, XGBoost (tuning) memiliki MAE {xgb['MAE']:.3f} tahun, RMSE {xgb['RMSE']:.3f} tahun, "
-    f"dan R² {xgb['R²']:.3f}. Baseline Random Forest memiliki MAE {rf['MAE']:.3f} tahun, RMSE {rf['RMSE']:.3f} tahun, "
-    f"dan R² {rf['R²']:.3f}. Selisih MAE keduanya {selisih:+.3f} tahun. {kesimpulan}"
+    f"Pada data uji 2024, Random Forest memperoleh MAE dan RMSE lebih rendah serta R² dan Pearson r lebih tinggi. "
+    f"Selisih MAE XGBoost tuning terhadap Random Forest adalah {selisih:+.3f} tahun. "
+    "XGBoost tetap menjadi model utama sesuai ruang lingkup penelitian; Random Forest dengan 300 pohon digunakan sebagai model pembanding tanpa tuning tambahan. "
+    "Penelitian ini tidak bertujuan menentukan algoritma terbaik secara menyeluruh."
 )
 
-with st.expander("Cara membaca MAE, RMSE, dan R²"):
+with st.expander("Cara membaca MAE, RMSE, R², dan Pearson r"):
     st.markdown(
         "- **MAE** adalah rata-rata selisih absolut antara AHH prediksi dan AHH aktual. "
         f"MAE {xgb['MAE']:.2f} berarti rata-rata prediksi meleset sekitar {xgb['MAE']:.1f} tahun dari AHH aktual.\n"
@@ -109,7 +114,8 @@ with st.expander("Cara membaca MAE, RMSE, dan R²"):
         "berarti ada beberapa wilayah dengan galat besar.\n"
         f"- **R²** menunjukkan seberapa besar variasi AHH antarwilayah yang dapat dijelaskan model. R² {xgb['R²']:.2f} "
         "berarti sekitar "
-        f"{xgb['R²'] * 100:.0f}% variasi dijelaskan, dan sisanya tidak tertangkap oleh tujuh indikator."
+        f"{xgb['R²'] * 100:.0f}% variasi dijelaskan relatif terhadap prediksi rata-rata aktual.\n"
+        "- **Pearson r** mengukur hubungan linear aktual dan prediksi, bukan kesamaan nilai atau persentase akurasi."
     )
 
 with st.expander("Hasil validasi 2023 (dasar pemilihan parameter)"):
@@ -148,11 +154,11 @@ else:
     if signifikan:
         tafsir = (
             f"P-value di bawah 0.05, sehingga selisih galat absolut kedua model pada 2024 signifikan secara statistik. "
-            f"Arahnya menguntungkan **{lebih_baik}**: MAE XGBoost {g_x.mean():.3f} tahun dan MAE Random Forest {g_r.mean():.3f} tahun."
+            f"Secara deskriptif, MAE lebih rendah pada **{lebih_baik}**: MAE XGBoost {g_x.mean():.3f} tahun dan MAE Random Forest {g_r.mean():.3f} tahun."
         )
     else:
         tafsir = (
-            f"P-value di atas 0.05, sehingga selisih galat absolut kedua model pada 2024 tidak signifikan secara statistik "
+            f"P-value minimal 0.05, sehingga selisih galat absolut kedua model pada 2024 tidak signifikan secara statistik "
             f"(MAE XGBoost {g_x.mean():.3f} tahun, Random Forest {g_r.mean():.3f} tahun)."
         )
     st.markdown(tafsir)
@@ -163,6 +169,71 @@ else:
     )
 
 
+st.subheader("Cross Validation (5 fold)")
+st.caption("Kedua skema menggunakan data pengembangan 2022–2023 (1.028 observasi), dengan parameter model tetap. Data uji 2024 tidak digunakan. Ini bukan nested cross validation atau validasi temporal.")
+warna_cv = {"XGBoost (tuned)": PALET["xgb"], "XGBoost (default)": "#5EEAD4", "Random Forest": PALET["abu"]}
+
+def label_model(df):
+    return df.replace({"Random Forest": "Random Forest (Model Pembanding)", "XGBoost (tuned)": "XGBoost (tuning)"})
+
+cv_tabs = st.tabs(["KFold", "GroupKFold"])
+for tab, metode, suffix in zip(cv_tabs, ["KFold", "GroupKFold"], ["kfold", "groupkfold"]):
+    with tab:
+        if metode == "KFold":
+            st.write("KFold dengan pengacakan (seed 42). Wilayah yang sama dapat muncul pada data latih dan validasi di tahun berbeda.")
+        else:
+            st.write("GroupKFold mengelompokkan berdasarkan kabupaten/kota sehingga wilayah validasi tidak muncul pada data latih dalam fold yang sama.")
+        detail = baca_csv(f"hasil_{suffix}.csv")
+        ringkas = baca_csv(f"ringkasan_{suffix}.csv")
+        if detail is not None and ringkas is not None:
+            tabel = ringkas[["Model"]].copy()
+            for met in ["MAE", "RMSE", "R2"]:
+                tabel[met.replace("R2", "R²")] = ringkas.apply(lambda r: f"{r[f'{met}_Val_Mean']:.4f} ± {r[f'{met}_Val_Std']:.4f}", axis=1)
+            st.dataframe(label_model(tabel), hide_index=True, width="stretch")
+            st.caption("Rata-rata ± standar deviasi validasi. MAE dan RMSE dalam tahun; R² tanpa satuan.")
+            met = st.selectbox("Metrik performa per fold", ["MAE", "RMSE", "R²"], key=f"cv_{suffix}")
+            kol = met.replace("R²", "R2") + "_Val"
+            fig_cv = px.bar(detail, x="Fold", y=kol, color="Model", barmode="group", color_discrete_map=warna_cv, labels={kol: met + (" (tahun)" if met != "R²" else "")})
+            rapikan(fig_cv, 420)
+            fig_cv.update_xaxes(dtick=1, title="Fold")
+            fig_cv.update_yaxes(rangemode="tozero")
+            st.plotly_chart(fig_cv, width="stretch")
+            st.caption("Random Forest memiliki rata-rata MAE dan RMSE terendah serta R² tertinggi pada skema ini.")
+st.info("GroupKFold menghasilkan galat lebih tinggi daripada KFold pada ketiga model. Hal ini menunjukkan generalisasi ke wilayah yang tidak terlihat lebih menantang; perbedaan skema pembagian juga memengaruhi hasil.")
+
+with st.expander("Analisis overfitting: data latih vs validasi / uji"):
+    skema = st.selectbox("Skema evaluasi", ["Temporal 2024", "KFold", "GroupKFold"], key="overfit_skema")
+    temporal = skema == "Temporal 2024"
+    gap = baca_csv("analisis_overfitting_temporal.csv" if temporal else "analisis_overfitting.csv")
+    if gap is not None:
+        if not temporal:
+            gap = gap[gap["Metode"] == skema].copy()
+        met = st.selectbox("Metrik", ["MAE", "RMSE", "R²"], key="overfit_metrik")
+        k = met.replace("R²", "R2")
+        train = f"{k}_Train" if temporal else f"{k}_Train_Mean"
+        test = f"{k}_Test" if temporal else f"{k}_Val_Mean"
+        g = f"Gap_{k}" if temporal else f"Gap_{k}_Mean"
+        nama_test = "Data uji" if temporal else "Rata-rata validasi"
+        tab_gap = label_model(gap[["Model", train, test, g]]).rename(columns={train: "Data latih", test: nama_test, g: "Gap"})
+        st.dataframe(tab_gap.style.format({"Data latih": "{:.4f}", nama_test: "{:.4f}", "Gap": "{:.4f}"}), hide_index=True, width="stretch")
+        fig_gap = go.Figure()
+        for kol, warna in [("Data latih", PALET["abu"]), (nama_test, PALET["xgb"])]:
+            fig_gap.add_bar(x=tab_gap["Model"], y=tab_gap[kol], name=kol, marker_color=warna)
+        rapikan(fig_gap, 420)
+        fig_gap.update_layout(barmode="group", yaxis_title=met + (" (tahun)" if met != "R²" else ""))
+        fig_gap.update_yaxes(rangemode="tozero")
+        st.plotly_chart(fig_gap, width="stretch")
+        st.caption("Gap MAE/RMSE = validasi atau uji dikurangi latih; gap R² = latih dikurangi validasi atau uji.")
+    st.write("Tuning XGBoost mengurangi gap pada ketiga skema, tetapi tidak menghilangkan indikasi overfitting. Gap GroupKFold juga dapat dipengaruhi perbedaan distribusi wilayah. Pada KFold, rata-rata galat validasi XGBoost tuning sedikit lebih tinggi daripada default.")
+
+with st.expander("Konsistensi performa antar-fold"):
+    menang = baca_csv("ringkasan_kemenangan_fold.csv")
+    if menang is not None:
+        metode = st.selectbox("Skema", ["KFold", "GroupKFold"], key="menang_skema")
+        metrik = st.selectbox("Metrik kemenangan", ["MAE", "RMSE", "R2"], key="menang_metrik", format_func=lambda x: x.replace("R2", "R²"))
+        st.dataframe(label_model(menang[(menang["Metode"] == metode) & (menang["Metrik"] == metrik)]), hide_index=True, width="stretch")
+        st.caption("Menang berarti MAE/RMSE lebih rendah atau R² lebih tinggi pada fold yang sama. Jumlah kemenangan bersifat deskriptif, bukan uji signifikansi.")
+
 st.subheader("Detail hasil uji XGBoost (2024)")
 hasil = muat_hasil()
 d24 = hasil[hasil["Tahun"] == 2024].copy()
@@ -172,51 +243,24 @@ st.caption(
     f"MAE {m['MAE']:.3f}, RMSE {m['RMSE']:.3f}, R² {m['R2']:.3f}."
 )
 
-t1, t2, t3, t4 = st.tabs(["Aktual vs prediksi", "Sebaran galat", "Galat per provinsi", "XGBoost vs Random Forest per wilayah"])
-
-with t1:
-    # Line chart: wilayah diurutkan dari AHH aktual terendah ke tertinggi, lalu dua garis dibandingkan
-    urut = d24.sort_values("AHH_Aktual").reset_index(drop=True)
-    urut["Urutan"] = urut.index + 1
-    fig_s = go.Figure()
-    fig_s.add_trace(go.Scatter(
-        x=urut["Urutan"], y=urut["AHH_Aktual"], mode="lines", name="AHH aktual (BPS)",
-        line=dict(color=PALET["naik"], width=2.5), text=urut["Kabupaten_Kota"], customdata=urut["Provinsi"],
-        hovertemplate="%{text} (%{customdata})<br>Aktual: %{y:.2f}<extra></extra>",
-    ))
-    fig_s.add_trace(go.Scatter(
-        x=urut["Urutan"], y=urut["AHH_Prediksi"], mode="lines", name="AHH prediksi (XGBoost)",
-        line=dict(color=PALET["xgb"], width=1.8), text=urut["Kabupaten_Kota"], customdata=urut["Provinsi"],
-        hovertemplate="%{text} (%{customdata})<br>Prediksi: %{y:.2f}<extra></extra>",
-    ))
-    rapikan(fig_s, 500)
-    fig_s.update_layout(xaxis_title="Urutan kabupaten/kota (dari AHH aktual terendah ke tertinggi)", yaxis_title="AHH 2024 (tahun)")
-    st.plotly_chart(fig_s, width="stretch")
-    penjelasan_grafik(
-        apa="perbandingan AHH prediksi model dengan AHH aktual BPS pada data uji 2024.",
-        cara_baca=(
-            "Sumbu horizontal adalah urutan kabupaten/kota yang diurutkan dari AHH aktual terendah ke tertinggi, "
-            "sumbu vertikal adalah nilai AHH. Garis abu-abu adalah AHH aktual dan garis hijau adalah AHH prediksi. "
-            "Makin berimpit kedua garis, makin dekat prediksi ke aktual; bila garis prediksi berada di atas garis aktual, "
-            "prediksi lebih tinggi dari aktual, dan sebaliknya."
-        ),
-        poin=f"Dari {len(d24)} kabupaten/kota, rata-rata galat absolut {(d24['AHH_Prediksi'] - d24['AHH_Aktual']).abs().mean():.2f} tahun.",
-    )
+t2, t3, t4 = st.tabs(["Sebaran galat", "Galat per provinsi", "XGBoost vs Random Forest per wilayah"])
+d24["Galat"] = d24["AHH_Aktual"] - d24["AHH_Prediksi"]
+d24["Galat_Abs"] = d24["Galat"].abs()
 
 with t2:
-    d24["Galat"] = d24["AHH_Prediksi"] - d24["AHH_Aktual"]
-    fig_h = px.histogram(d24, x="Galat", nbins=40, labels={"Galat": "Galat (prediksi dikurangi aktual, tahun)"},
+    d24["Galat"] = d24["AHH_Aktual"] - d24["AHH_Prediksi"]
+    fig_h = px.histogram(d24, x="Galat", nbins=40, labels={"Galat": "Galat (aktual dikurangi prediksi, tahun)"},
                          color_discrete_sequence=[PALET["xgb"]])
     fig_h.add_vline(x=0, line_dash="dash", line_color=PALET["naik"])
     rapikan(fig_h, 420, legenda_bawah=False)
     fig_h.update_layout(yaxis_title="Jumlah kabupaten/kota")
     st.plotly_chart(fig_h, width="stretch")
-    lebih_rendah = int((d24["Galat"] < 0).sum())
+    lebih_rendah = int((d24["Galat"] > 0).sum())
     penjelasan_grafik(
-        apa="sebaran galat prediksi (prediksi dikurangi aktual) pada seluruh kabupaten/kota data uji 2024.",
+        apa="sebaran galat prediksi (aktual dikurangi prediksi) pada seluruh kabupaten/kota data uji 2024.",
         cara_baca=(
             "Sumbu horizontal adalah besar galat dalam tahun dan sumbu vertikal adalah jumlah kabupaten/kota. Garis putus-putus di angka 0 "
-            "berarti prediksi tepat sama dengan aktual. Batang di kanan garis berarti prediksi lebih tinggi dari aktual, di kiri berarti lebih rendah. "
+            "berarti prediksi tepat sama dengan aktual. Batang di kanan garis berarti prediksi lebih rendah dari aktual, di kiri berarti lebih tinggi. "
             "Sebaran yang sempit dan berpusat di 0 berarti model konsisten dan tidak cenderung melebihkan atau mengurangi."
         ),
         poin=(
@@ -258,7 +302,7 @@ with t4:
         st.info("Berkas Random Forest (`models/model_rf_ahh_uji.npz`) belum ada. Jalankan ulang File 2 dan salin berkasnya.")
     else:
         st.write("Perbandingan kedua model pada setiap kabupaten/kota data uji 2024, dihitung langsung dari model.")
-        tampilkan_metrik_dua_model(d24)
+        st.dataframe(uji[uji["Model"] != "XGBoost (default)"].set_index("Model").style.format("{:.3f}"), width="stretch")
         gx = (d24["AHH_Aktual"] - d24["AHH_Prediksi"]).abs()
         gr = (d24["AHH_Aktual"] - d24["AHH_Prediksi_RF"]).abs()
         n_x = int((gx < gr).sum())
@@ -281,13 +325,12 @@ with t4:
                 "ke AHH aktual, nilai positif berarti Random Forest lebih dekat, dan nilai sekitar 0 berarti keduanya sama dekat."
             ),
             poin=(
-                f"XGBoost lebih dekat pada {n_x} wilayah dan Random Forest pada {n_r} wilayah. Kedua model sama-sama mempelajari pola dari "
-                "tujuh indikator, sehingga kemampuannya tidak berbeda jauh."
+                f"XGBoost lebih dekat pada {n_x} wilayah dan Random Forest pada {n_r} wilayah. Jumlah kemenangan ini bersifat deskriptif."
             ),
         )
 
 st.caption(
     "Catatan: AHH sangat stabil antar tahun, sedangkan ketujuh indikator hanya menjelaskan sebagian variasi AHH "
     "antarwilayah. Hasil evaluasi ini menggambarkan kemampuan model memprediksi AHH dari indikator pada tahun yang "
-    "memiliki AHH aktual. Estimasi 2025 belum dapat dievaluasi sampai AHH aktualnya terbit."
+    "memiliki AHH aktual. Estimasi 2025 belum dapat dievaluasi karena AHH aktual 2025 tidak tersedia dalam dataset penelitian."
 )
